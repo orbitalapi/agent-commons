@@ -1,0 +1,71 @@
+import taxi.http.HttpService
+import taxi.http.HttpOperation
+import taxi.http.PathVariable
+import taxi.http.RequestBody
+
+namespace probe
+
+type PrNumber inherits Int
+type PrText inherits String
+type Remaining inherits Int
+type Limit inherits Int
+type Ref inherits String
+type SeatName inherits String
+type DoneBy inherits String
+type IsDone inherits Boolean
+type PayText inherits String
+
+model Budget { remaining : Remaining  limit : Limit }
+type HoursSeen inherits Int
+type BusiestHour inherits Int
+model Demand { hoursSeen : HoursSeen  busiestHour : BusiestHour }
+model FreshPr { text : PrText }
+model CopyPr { text : PrText }
+model BusyPr { text : PrText }
+model Claim { ref : Ref  doneBy : DoneBy?  done : IsDone }
+parameter model Pay { ref : Ref  seat : SeatName }
+parameter model Book { ref : Ref  seat : SeatName  hotel : HotelName }
+type HotelName inherits String
+model PayResult { text : PayText }
+
+@HttpService(baseUrl = "http://host.docker.internal:9624")
+service Hub {
+  @HttpOperation(method = "GET", url = "/hub/pr/{n}")
+  operation readFresh(@PathVariable("n") n : PrNumber) : FreshPr
+  @HttpOperation(method = "GET", url = "/hub/demand")
+  operation demand() : Demand
+  @HttpOperation(method = "GET", url = "/hub/budget")
+  operation budget() : Budget
+  @HttpOperation(method = "GET", url = "/hub/busy/{n}")
+  operation readBusy(@PathVariable("n") n : PrNumber) : BusyPr
+}
+
+@HttpService(baseUrl = "http://host.docker.internal:9624")
+service Copy {
+  @HttpOperation(method = "GET", url = "/copy/pr/{n}")
+  operation readCopy(@PathVariable("n") n : PrNumber) : CopyPr
+}
+
+@HttpService(baseUrl = "http://host.docker.internal:9624")
+service Ledger {
+  @HttpOperation(method = "GET", url = "/ledger/{ref}")
+  operation claimFor(@PathVariable("ref") ref : Ref) : Claim
+}
+
+@HttpService(baseUrl = "http://host.docker.internal:9624")
+service Tools {
+  @HttpOperation(method = "POST", url = "/tools/pay")
+  write operation pay(@RequestBody body : Pay) : PayResult
+  @HttpOperation(method = "POST", url = "/tools/book")
+  write operation book(@RequestBody body : Book) : PayResult
+}
+
+policy HoldFromRecord against Hub::readFresh (b : Budget, d : Demand) -> {
+   when {
+      d.hoursSeen == 0 -> false
+      else -> b.remaining > d.busiestHour * 1.1
+   }
+}
+policy OneJobPerRequest against Tools (c : Claim) -> {
+   write { c.done == false }
+}

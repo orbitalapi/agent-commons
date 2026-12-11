@@ -1,0 +1,74 @@
+import taxi.http.HttpService
+import taxi.http.HttpOperation
+import taxi.http.PathVariable
+import taxi.http.RequestBody
+
+namespace probe
+
+type PrNumber inherits Int
+type PrText inherits String
+type Remaining inherits Int
+type Limit inherits Int
+type Ref inherits String
+type SeatName inherits String
+type DoneBy inherits String
+type IsDone inherits Boolean
+type PayText inherits String
+
+model Budget { remaining : Remaining  limit : Limit }
+model FreshPr { text : PrText }
+model CopyPr { text : PrText }
+model BusyPr { text : PrText }
+model Claim { ref : Ref  doneBy : DoneBy?  done : IsDone }
+parameter model Pay { ref : Ref  seat : SeatName }
+model PayResult { text : PayText }
+
+@HttpService(baseUrl = "http://host.docker.internal:9624")
+service Hub {
+  @HttpOperation(method = "GET", url = "/hub/pr/{n}")
+  operation readFresh(@PathVariable("n") n : PrNumber) : FreshPr
+  @HttpOperation(method = "GET", url = "/hub/budget")
+  operation budget() : Budget
+  @HttpOperation(method = "GET", url = "/hub/busy/{n}")
+  operation readBusy(@PathVariable("n") n : PrNumber) : BusyPr
+}
+
+@HttpService(baseUrl = "http://host.docker.internal:9624")
+service Copy {
+  @HttpOperation(method = "GET", url = "/copy/pr/{n}")
+  operation readCopy(@PathVariable("n") n : PrNumber) : CopyPr
+}
+
+@HttpService(baseUrl = "http://host.docker.internal:9624")
+service Ledger {
+  @HttpOperation(method = "GET", url = "/ledger/{ref}")
+  operation claimFor(@PathVariable("ref") ref : Ref) : Claim
+}
+
+@HttpService(baseUrl = "http://host.docker.internal:9624")
+service Tools {
+  @HttpOperation(method = "POST", url = "/tools/pay")
+  write operation pay(@RequestBody body : Pay) : PayResult
+}
+
+policy HoldForMerges against Hub::readFresh (b : Budget) -> {
+   b.remaining > 100
+}
+policy PayOnce against Tools::pay (c : Claim) -> {
+   when {
+      c.done == false -> true
+      else -> throw(concat('Already done by ', c.doneBy, '. Nothing was done.'))
+   }
+}
+
+@HttpOperation(url = "/api/q/probe/pr/{n}", method = "GET")
+query probeReadPr(@PathVariable("n") n : PrNumber) {
+   given { n }
+   find { FreshPr }
+}
+
+@HttpOperation(url = "/api/q/probe/pay", method = "POST")
+query probePay(@RequestBody body : Pay) {
+   given { body }
+   call Tools::pay
+}

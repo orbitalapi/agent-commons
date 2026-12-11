@@ -1,0 +1,6 @@
+namespace teamwork
+
+// Run a job only while its request message has no completed write.
+policy OneJobPerRequest against TeamTools (job : JobRecord) -> {
+  write { job.done == false }
+}

@@ -1,0 +1,9 @@
+namespace commons
+
+// Use the copy during the first hour, then allow for peak observed merge demand plus 10%.
+policy LearnMergeDemandSafely against GitHub::readPullRequest (budget : CallBudget, demand : MergeDemand) -> {
+  when {
+    demand.hoursSeen == 0 -> false
+    else -> budget.callsLeft > demand.busiestHour * 1.1
+  }
+}

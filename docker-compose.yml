@@ -1,0 +1,78 @@
+name: agent-commons
+services:
+  # Publish the base schema and the selected policy files.
+  workspace:
+    image: postgres:15
+    user: "0:0"
+    entrypoint: ["/bin/sh", "-ec"]
+    environment:
+      SHIM_PORT: ${SHIM_PORT:-9623}
+      COMMONS_POLICY: ${COMMONS_POLICY:-fixed}
+      TEAM_POLICY: ${TEAM_POLICY:-once}
+    command:
+      - |
+        case "$$COMMONS_POLICY" in none|fixed|learned|learned-safe) ;; *) exit 2;; esac
+        case "$$TEAM_POLICY" in once|none) ;; *) exit 2;; esac
+        mkdir -p /workspace/src
+        cp /source/taxi.conf /source/workspace.conf /workspace/
+        for name in commons teamwork; do
+          sh /source/render-schema.sh "/source/src/$$name.taxi" > "/workspace/$$name.tmp"
+          mv "/workspace/$$name.tmp" "/workspace/src/$$name.taxi"
+        done
+        for file in commons-fixed commons-learned commons-learned-safe teamwork-once; do
+          case "$$file" in
+            "commons-$$COMMONS_POLICY"|"teamwork-$$TEAM_POLICY")
+              cp "/source/policies/$$file.taxi" "/workspace/$$file.tmp"
+              mv "/workspace/$$file.tmp" "/workspace/src/$$file.taxi";;
+            *) rm -f "/workspace/src/$$file.taxi";;
+          esac
+        done
+    volumes:
+      - ./orbital:/source:ro
+      - workspace:/workspace
+    mem_limit: 64m
+
+  orbital:
+    image: orbitalhq/orbital:${ORBITAL_VERSION:-next-3184309825}
+    environment:
+      JAVA_OPTS: -XX:MaxRAMPercentage=75.0 -XX:InitialRAMPercentage=50.0 -Dsun.net.inetaddr.ttl=5
+      OPTIONS: >-
+        --orbital.security.open-idp.enabled=false
+        --orbital.toggles.mcp-server-enabled=false
+        --vyne.app.data.path=/opt/service/config
+        --vyne.db.username=orbital
+        --vyne.db.password=${POSTGRES_PASSWORD:?set a local database password}
+        --vyne.db.host=postgres
+        --vyne.workspace.config-file=/opt/service/workspace/workspace.conf
+        --vyne.analytics.persistResults=true
+        --vyne.analytics.persistRemoteCallResponses=true
+    ports: ["127.0.0.1:9622:9022"]
+    volumes:
+      - workspace:/opt/service/workspace
+      - orbital_config:/opt/service/config
+    depends_on:
+      workspace:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    mem_limit: 1536m
+
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: orbital
+      POSTGRES_USER: orbital
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a local database password}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orbital"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    mem_limit: 256m
+
+volumes:
+  workspace:
+  orbital_config:
+  postgres_data:

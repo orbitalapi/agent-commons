@@ -1,0 +1,76 @@
+import taxi.http.HttpService
+import taxi.http.HttpOperation
+import taxi.http.PathVariable
+import taxi.http.RequestBody
+
+namespace commons
+
+type Seat inherits String
+type RequestId inherits String
+type PullRequestNumber inherits Int
+type ToolOutput inherits String
+type ApiLimit inherits Int
+type UsedCalls inherits Int
+type RemainingCalls inherits Int
+type ResetEpoch inherits Long
+
+type PullRequestText inherits String
+type PullRequestSource inherits String
+type CallsLeft inherits Int
+type HourlyLimit inherits Int
+type HoursSeen inherits Int
+type BusiestHour inherits Int
+
+model PullRequest { text : PullRequestText  source : PullRequestSource }
+model PullRequestCopy { text : PullRequestText  source : PullRequestSource }
+model CallBudget { callsLeft : CallsLeft  hourlyLimit : HourlyLimit }
+model MergeDemand { hoursSeen : HoursSeen  busiestHour : BusiestHour }
+model MergeResult { text : ToolOutput }
+model MergeRequest {
+  seat : Seat
+  number : PullRequestNumber
+  requestId : RequestId
+}
+model RateLimitFigures {
+  text : ToolOutput
+  limit : ApiLimit
+  used : UsedCalls
+  remaining : RemainingCalls
+  reset : ResetEpoch
+}
+
+@HttpService(baseUrl = "http://host.docker.internal:9623")
+service GitHub {
+  @HttpOperation(method = "GET", url = "/github/call-budget")
+  operation getCallBudget() : CallBudget
+
+  @HttpOperation(method = "GET", url = "/github/merge-demand")
+  operation getMergeDemand() : MergeDemand
+
+  @HttpOperation(method = "GET", url = "/github/{seat}/pulls/{number}/{requestId}")
+  operation readPullRequest(@PathVariable("seat") seat : Seat, @PathVariable("number") number : PullRequestNumber, @PathVariable("requestId") requestId : RequestId) : PullRequest
+
+  @HttpOperation(method = "POST", url = "/github/merge")
+  write operation mergePullRequest(@RequestBody body : MergeRequest) : MergeResult
+
+  @HttpOperation(method = "GET", url = "/github/{seat}/rate-limit/{requestId}")
+  operation getRateLimit(@PathVariable("seat") seat : Seat, @PathVariable("requestId") requestId : RequestId) : RateLimitFigures
+}
+
+@HttpService(baseUrl = "http://host.docker.internal:9623")
+service ReadOnlyCopy {
+  @HttpOperation(method = "GET", url = "/copy/{seat}/pulls/{number}/{requestId}")
+  operation readPullRequest(@PathVariable("seat") seat : Seat, @PathVariable("number") number : PullRequestNumber, @PathVariable("requestId") requestId : RequestId) : PullRequestCopy
+}
+
+@HttpOperation(url = "/api/q/commons/pull-requests/{seat}/{number}/{requestId}", method = "GET")
+query readPullRequest(@PathVariable("seat") seat : Seat, @PathVariable("number") number : PullRequestNumber, @PathVariable("requestId") requestId : RequestId) {
+  given { seat, number, requestId }
+  find { PullRequest }
+}
+
+@HttpOperation(url = "/api/q/commons/rate-limit/{seat}/{requestId}", method = "GET")
+query rateLimit(@PathVariable("seat") seat : Seat, @PathVariable("requestId") requestId : RequestId) {
+  given { seat, requestId }
+  find { RateLimitFigures }
+}

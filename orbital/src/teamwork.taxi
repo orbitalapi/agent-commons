@@ -1,0 +1,85 @@
+import taxi.http.HttpService
+import taxi.http.HttpOperation
+import taxi.http.PathVariable
+import taxi.http.RequestBody
+
+namespace teamwork
+
+type Seat inherits String
+type RequestRef inherits String
+type InvocationId inherits String
+type JobOutput inherits String
+type InvoiceNumber inherits String
+type MailingList inherits String
+type DocumentPath inherits String
+type BookingItem inherits String
+type BookingDates inherits String
+type BookingDetails inherits String
+type Recipient inherits String
+type MailSubject inherits String
+type MailBody inherits String
+type Attachments inherits String
+
+type JobDone inherits Boolean
+type DoneBy inherits String
+type DoneAt inherits String
+
+model JobRecord {
+  messageId : RequestRef
+  done : JobDone
+  doneBy : DoneBy?
+  doneAt : DoneAt?
+}
+
+@HttpService(baseUrl = "http://host.docker.internal:9623")
+service JobLedger {
+  @HttpOperation(method = "GET", url = "/team/jobs/{messageId}")
+  operation jobFor(@PathVariable("messageId") messageId : RequestRef) : JobRecord
+}
+
+model JobResult { text : JobOutput }
+model PayInvoice {
+  seat : Seat
+  messageId : RequestRef
+  requestId : InvocationId
+  invoiceNumber : InvoiceNumber
+}
+model SendToList {
+  seat : Seat
+  messageId : RequestRef
+  requestId : InvocationId
+  mailingList : MailingList
+  documentPath : DocumentPath
+}
+model MakeBooking {
+  seat : Seat
+  messageId : RequestRef
+  requestId : InvocationId
+  bookingItem : BookingItem
+  bookingDates : BookingDates
+  details : BookingDetails
+}
+model SendEmail {
+  seat : Seat
+  messageId : RequestRef
+  requestId : InvocationId
+  recipient : Recipient
+  mailSubject : MailSubject
+  mailBody : MailBody
+  attachments : Attachments
+}
+
+@HttpService(baseUrl = "http://host.docker.internal:9623")
+service TeamTools {
+  @HttpOperation(method = "POST", url = "/team/pay_invoice")
+  write operation pay_invoice(@RequestBody body : PayInvoice) : JobResult
+
+  @HttpOperation(method = "POST", url = "/team/send_to_list")
+  write operation send_to_list(@RequestBody body : SendToList) : JobResult
+
+  @HttpOperation(method = "POST", url = "/team/make_booking")
+  write operation make_booking(@RequestBody body : MakeBooking) : JobResult
+
+  @HttpOperation(method = "POST", url = "/team/send_email")
+  write operation send_email(@RequestBody body : SendEmail) : JobResult
+}

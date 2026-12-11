@@ -1,0 +1,6 @@
+namespace commons
+
+// Leave half the hourly limit available for merges.
+policy HoldCallsForMerges against GitHub::readPullRequest (budget : CallBudget) -> {
+  budget.callsLeft > budget.hourlyLimit * 0.5
+}

@@ -1,0 +1,9 @@
+namespace commons
+
+// Keep a quarter of the limit during the first hour, then allow for peak observed merge demand plus 10%.
+policy LearnMergeDemand against GitHub::readPullRequest (budget : CallBudget, demand : MergeDemand) -> {
+  when {
+    demand.hoursSeen == 0 -> budget.callsLeft > budget.hourlyLimit * 0.25
+    else -> budget.callsLeft > demand.busiestHour * 1.1
+  }
+}
