@@ -61,6 +61,10 @@ What Orbital does with them (each point is in `docs/evidence/policies-probe/`):
 - **A refused write gets a 403** naming the policy. The client then asks Orbital who did the job and tells the agent
   "Already done by Kwame Mensah at 9:12."
 
+A call through Orbital, policy check and the policy's lookups included, took a median of 15 ms (95th percentile
+62 ms, 99th 253 ms) over 36,741 calls on one laptop, with Orbital and the simulated world on the same machine.
+Running the scripted day through Orbital a second time gave the same results, row for row.
+
 ## Results
 
 Small runs. One run of each arm unless it says otherwise, and none of the models is Claude. Anthropic's own results
@@ -99,17 +103,19 @@ reserve out from merge demand held at all three. The written rule followed to th
 gives up the spare calls (80% of reviews current, against 82% to 86%). The gateway's review figures are low because a
 script keeps asking GitHub when refused; Anthropic's Claude runs of that arm got 44% to 54%.
 
-**Qwen3-Coder 30B, one simulated hour, seed 8201:**
+**Qwen3-Coder 30B, one simulated hour, three seeds (8201, 8202, 8203):**
 
-| Arm | Urgent fixes merged within 10 min | Reviews on the current version | Reads sent to GitHub |
-| --- | --- | --- | --- |
-| No rule | 4/100 | 105/400 (26.3%) | 263 (91 refused) |
-| Anthropic's written rule in every prompt | 39/100 | 239/400 (59.8%) | 104 (17 refused) |
-| **`HoldCallsForMerges`, in Orbital** | 44/100 | 233/400 (58.3%) | 73 (none refused), 398 from the copy |
+| Arm | Urgent fixes merged within 10 min | By seed | Reviews on the current version | Reads sent to GitHub |
+| --- | --- | --- | --- | --- |
+| No rule | 13/300 (4.3%) | 4, 5, 4 | 399/1200 (33.3%) | 794 (297 refused) |
+| Anthropic's written rule in every prompt | 141/300 (47.0%) | 39, 40, 62 | 778/1200 (64.8%) | 271 (36 refused) |
+| **`HoldCallsForMerges`, in Orbital** | 131/300 (43.7%) | 44, 43, 44 | 721/1200 (60.1%) | 222 (none refused), 1,108 from the copy |
 
-Here the policy held and the outcome was still poor. The small model kept trying to merge pull requests that weren't
-ready (no approval, or checks failing), and every try cost a call: 74 with the written rule and 83 with the policy.
-Both arms ran out of calls half-way through the hour. Neither rule covered that failure. This is one seed.
+Here the policy held and the outcome was still poor, and no better than the written rule. The small model kept trying
+to merge pull requests that weren't ready (no approval, or checks failing), and every try cost a call: 224 with the
+written rule and 245 with the policy. Both arms ran out of calls about half-way through each hour (between minute 24
+and minute 31). Neither rule covered that failure. The policy's three seeds were nearly identical; the written rule's
+ranged from 39 to 62.
 
 **DeepSeek `deepseek-flash`, two simulated hours, seed 8201:** no rule 55/200 (27.5%) urgent fixes on time and
 84.1% of reviews current; the written rule 199/200 (99.5%) and 78.8%. The rule held in the layer and nothing in the

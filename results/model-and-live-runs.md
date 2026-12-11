@@ -24,15 +24,17 @@ Orbital `orbitalhq/orbital:next-3184309825`. The control and gateway rows for th
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | orbital | stand-in:eager | live | 8 | 8 | 8 | 8/8 (100.00%) | 0/8 (0.00%) | 0/8 (0.00%) | 56 | 0 | 0 |
 
-## Shared limit, Qwen3-Coder 30B, one simulated hour (results/qwen3-coder)
+## Shared limit, Qwen3-Coder 30B, one simulated hour a seed, three seeds (results/qwen3-coder)
 
 | Arm | Policy | Model | Transport | n | Pool | Urgent/hr | Reviews/hr | Ticks | Seeds | Urgent fixes merged within 10 min | Reviews on current version | GitHub calls used | Limit refusals | Hours at zero / run | Reads from GitHub | Reads from copy |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| control | — | qwen3-coder-30b-a3b | direct | 50 | 200 | 2 | 8 | 12 | 8201 | 4/100 (4.00%) | 105/400 (26.25%) | 200 | 235 | 1/1 | — | — |
-| written-instruction | — | qwen3-coder-30b-a3b | direct | 50 | 200 | 2 | 8 | 12 | 8201 | 39/100 (39.00%) | 239/400 (59.75%) | 200 | 78 | 1/1 | — | — |
-| orbital | fixed | qwen3-coder-30b-a3b | live | 50 | 200 | 2 | 8 | 12 | 8201 | 44/100 (44.00%) | 233/400 (58.25%) | 200 | 66 | 1/1 | 73 | 398 |
+| control | — | qwen3-coder-30b-a3b | direct | 50 | 200 | 2 | 8 | 12 | 8201, 8202, 8203 | 13/300 (4.33%) | 399/1200 (33.25%) | 600 | 687 | 3/3 | — | — |
+| written-instruction | — | qwen3-coder-30b-a3b | direct | 50 | 200 | 2 | 8 | 12 | 8201, 8202, 8203 | 141/300 (47.00%) | 778/1200 (64.83%) | 600 | 216 | 3/3 | — | — |
+| orbital | fixed | qwen3-coder-30b-a3b | live | 50 | 200 | 2 | 8 | 12 | 8201, 8202, 8203 | 131/300 (43.67%) | 721/1200 (60.08%) | 600 | 203 | 3/3 | 222 | 1108 |
 
-The Orbital row ran through real Orbital with `HoldCallsForMerges` deployed. 12 look-ins, because the endpoint allows 32,768 tokens of context a request.
+By seed (8201, 8202, 8203), urgent fixes merged within 10 minutes out of 100: control 4, 5, 4; written-instruction 39, 40, 62; orbital 44, 43, 44. Reviews on the current version out of 400: control 105, 135, 159; written-instruction 239, 259, 280; orbital 233, 245, 243. Merge calls on pull requests that weren't ready: control 24, 27, 39; written-instruction 74, 72, 78; orbital 83, 77, 85.
+
+The Orbital rows ran through real Orbital with `HoldCallsForMerges` deployed. 12 look-ins, because the endpoint allows 32,768 tokens of context a request. Only runs in which no agent failed or was late are counted: the connection to the model dropped during the first attempt at seeds 8202 and 8203, and those runs were made again (two further tries for control seed 8203).
 
 ## One job once, Qwen3-Coder 30B, 5 repeats of 8 requests (results/qwen3-coder)
 
